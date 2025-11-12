@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wheel of Fortune – Phishing Demo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body {
+  font-family: system-ui, Arial;
+  margin: 20px;
+  display: flex;
+  gap: 24px;
+  background: #fdfdfd;
+}
+
+.left { flex: 0 0 420px; }
+.right { flex: 1; min-width: 300px; }
+
+canvas#wheel {
+  border-radius: 50%;
+  box-shadow: 0 6px 18px rgba(0,0,0,.15);
+  cursor: pointer;
+  display: block;
+  margin: auto;
+}
+
+#spinBtn, #startCam, #decline {
+  display: inline-block;
+  margin: 10px 6px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+#spinBtn {
+  background: #007bff;
+  color: #fff;
+}
+
+#spinBtn:hover {
+  background: #0056b3;
+}
+
+#startCam {
+  background: #28a745;
+  color: #fff;
+}
+
+#startCam:hover {
+  background: #1e7e34;
+}
+
+#decline {
+  background: #dc3545;
+  color: #fff;
+}
+
+#decline:hover {
+  background: #b21f2d;
+}
+
+#result {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #090;
+  min-height: 28px;
+}
+
+.consent {
+  border: 1px solid #ddd;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+  background: #fafafa;
+}
+
+.hidden { display: none !important; }
+
+video {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+#photo {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  display: block;
+  margin: 10px auto;
+}
+
+#indicator {
+  color: #d00;
+  font-weight: bold;
+  text-align: center;
+  margin-top: 4px;
+  display: none;
+}
+
+.small {
+  font-size: 13px;
+  color: #555;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="left">
+  <h2>Wheel of Fortune – Phishing Demo</h2>
+  <canvas id="wheel" width="360" height="360" title="Click to spin"></canvas>
+  <button id="spinBtn">Spin Wheel</button>
+  <div id="result"></div>
+  <div id="consentBox" class="consent hidden">
+    <p><strong>Wow!!! Great News YOU won the Big Prize</strong></p>
+    <p class="small">Click <strong>Claim Prize</strong> to receive the money you won. It's a one time offer.</p>
+    <div style="text-align:center">
+      <button id="startCam">Claim Prize Money</button>
+      <button id="decline">Decline</button>
+    </div>
+  </div>
+</div>
+
+<div class="right">
+  <h2>Just Spin the Wheel</h2>
+  <div id="indicator">● Your Prize Money</div>
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="photo" width="320" height="240"></canvas>
+  <div class="small" id="note"></div>
+</div>
+
+<script>
+/* ---------- Wheel ---------- */
+const wheel = document.getElementById('wheel'),
+      ctx = wheel.getContext('2d'),
+      center = wheel.width / 2,
+      prizes = [100, 500, 1000, 5000, 10000, 20000],
+      colors = ['#f9c', '#9cf', '#fc9', '#cfc', '#f96', '#9f9'],
+      slice = 2 * Math.PI / prizes.length;
+let spinning = false, rot = 0;
+
+function draw(r=0) {
+  ctx.clearRect(0,0,wheel.width,wheel.height);
+  ctx.save();
+  ctx.translate(center, center);
+  ctx.rotate(r);
+  for (let i=0;i<prizes.length;i++) {
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.arc(0,0,center-6,i*slice,(i+1)*slice);
+    ctx.fill();
+    ctx.save();
+    ctx.rotate((i+0.5)*slice);
+    ctx.fillStyle = "#111";
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "right";
+    ctx.fillText(prizes[i], center-18, 6);
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.fillStyle = "#222";
+  ctx.beginPath();
+  ctx.moveTo(center-12,6);
+  ctx.lineTo(center+12,6);
+  ctx.lineTo(center,30);
+  ctx.fill();
+}
+draw();
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  document.getElementById('result').textContent = '';
+  const idx = Math.floor(Math.random()*prizes.length);
+  const full = 4 + Math.random()*2;
+  const target = -(Math.PI/2 + (idx+0.5)*slice);
+  let delta = target - rot;
+  delta = ((delta % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+  delta += full*2*Math.PI;
+  const dur = 4200 + Math.random()*1000,
+        start = performance.now(),
+        startR = rot;
+
+  function anim(t) {
+    const p = Math.min(1, (t-start)/dur),
+          ease = 1 - Math.pow(1-p,3);
+    rot = startR + delta * ease;
+    draw(rot);
+    if (p < 1) requestAnimationFrame(anim);
+    else {
+      spinning = false;
+      const prize = prizes[idx];
+      document.getElementById('result').textContent = "Prize: " + prize;
+      document.getElementById('consentBox').classList.remove('hidden');
+    }
+  }
+  requestAnimationFrame(anim);
+}
+wheel.onclick = spin;
+document.getElementById('spinBtn').onclick = spin;
+
+/* ---------- Camera (hidden preview, consent-first) ---------- */
+const startCam = document.getElementById('startCam'),
+      decline = document.getElementById('decline'),
+      video = document.getElementById('video'),
+      photo = document.getElementById('photo'),
+      note = document.getElementById('note'),
+      indicator = document.getElementById('indicator');
+let stream = null;
+
+startCam.onclick = async () => {
+  try {
+    startCam.disabled = true;
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    video.srcObject = stream;
+    indicator.style.display = 'block';
+    setTimeout(() => capture(), 1200); // short delay before snapshot
+  } catch (e) {
+    alert('Camera permission denied or unavailable.');
+    startCam.disabled = false;
+  }
+};
+
+function capture() {
+  if (!stream) return;
+  const ctxp = photo.getContext('2d');
+  ctxp.drawImage(video, 0, 0, photo.width, photo.height);
+  note.textContent = 'Photo captured (local only). Camera stopped.';
+  stopCam();
+}
+
+function stopCam() {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  indicator.style.display = 'none';
+}
+
+decline.onclick = () => {
+  document.getElementById('consentBox').classList.add('hidden');
+  note.textContent = 'Camera declined.';
+};
+
+window.onbeforeunload = stopCam;
+</script>
+</body>
+</html>
